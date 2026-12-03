@@ -94,9 +94,24 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .scroll{flex:1;overflow-y:auto;padding:8px 48px 64px}
 .inner{max-width:720px}
 .meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:12px;color:var(--ter)}
-.fpill{display:inline-flex;align-items:center;gap:5px;padding:0 4px 0 10px;border-radius:999px;background:var(--glass2);border:1px solid var(--stroke);color:var(--ink);font-size:13px;font-weight:500}
+.fwrap{position:relative}
+.fpill{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;min-height:32px;border-radius:999px;background:var(--glass2);border:1px solid var(--stroke);color:var(--ink);font-size:13px;font-weight:500;transition:background .15s}
+.fpill:hover,.fpill[aria-expanded=true]{background:var(--card)}
 .fpill svg{width:15px;height:15px;color:var(--acc)}
-.fpill select{border:0;background:none;font-weight:500;padding:6px 4px;font-size:13px;cursor:pointer;outline:0;appearance:none;-webkit-appearance:none}
+.fpill .chev{width:12px;height:12px;color:var(--ter);stroke-width:2.2;transition:transform .2s}
+.fpill[aria-expanded=true] .chev{transform:rotate(180deg)}
+.fmenu{position:absolute;top:calc(100% + 6px);left:0;min-width:210px;padding:6px;border-radius:16px;background:light-dark(rgb(255 255 255/.86),rgb(44 42 48/.9));z-index:10;display:flex;flex-direction:column;transform-origin:top left;animation:pop .16s ease-out}
+@keyframes pop{from{opacity:0;transform:scale(.96) translateY(-4px)}}
+.fopt{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;min-height:40px;border-radius:10px;font-size:14px;text-align:left;color:var(--ink)}
+.fopt:hover,.fopt:focus-visible{background:var(--fill)}
+.fopt svg{width:17px;height:17px;color:var(--acc)}
+.fopt.nof svg{color:var(--ter)}
+.fopt span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fopt .ck{color:var(--acc);stroke-width:2.2}
+.fopt[aria-selected=true]{font-weight:600}
+.fsep{height:1px;background:var(--fill);margin:4px 8px}
+.fopt.fnew{color:var(--acc);font-weight:500}
+.fmenu form{padding:2px}.fmenu .finput{margin:2px 0;font-size:16px}
 .ttl{width:100%;border:0;outline:0;background:none;font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1.15;padding:0;margin:0 0 12px}
 .ttl::placeholder{color:var(--ter)}
 .tags{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:22px}
@@ -191,6 +206,7 @@ body{font-size:17px}
  <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></symbol>
  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5.5 12.5l4.2 4.2L18.5 7.5"/></symbol>
+ <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6.5 9.5 12 15l5.5-5.5"/></symbol>
  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 7h11M9 12h11M9 17h11"/><circle cx="4.5" cy="7" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="17" r="1" fill="currentColor"/></symbol>
  <symbol id="i-checklist" viewBox="0 0 24 24"><circle cx="5.5" cy="7" r="2"/><circle cx="5.5" cy="17" r="2"/><path d="M10 7h10M10 17h10"/></symbol>
 </svg>
@@ -231,7 +247,7 @@ body{font-size:17px}
     </div>
     <div class="scroll"><div class="inner">
       <div class="trashbar" id="trashbar" hidden>This note is in Trash. <button id="restore">Restore</button><button class="del" id="purge">Delete forever</button></div>
-      <div class="meta"><label class="fpill"><svg class="i"><use href="#i-folder"/></svg><select id="folderSel" aria-label="Folder"></select></label><span id="stat"></span></div>
+      <div class="meta"><div class="fwrap" id="fwrap"><button class="fpill" id="folderBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Choose folder"><svg class="i"><use href="#i-folder"/></svg><span id="folderLabel">No Folder</span><svg class="i chev"><use href="#i-chev"/></svg></button><div class="fmenu glass" id="fmenu" role="listbox" aria-label="Folders" hidden></div></div><span id="stat"></span></div>
       <input class="ttl" id="ttl" placeholder="Title" aria-label="Note title" maxlength="200">
       <div class="tags" id="tags"></div>
       <div class="body" id="body" contenteditable="true" data-ph="Start writing…" aria-label="Note body"></div>
@@ -394,7 +410,8 @@ function renderEditor(){
   const n=S.notes[S.active];
   $('none').hidden=!!n;
   if(!n){if(phone())$('app').dataset.view='list';return}
-  $('folderSel').innerHTML=['',...S.folders].map(f=>`<option value="${esc(f)}"${f===n.folder?' selected':''}>${f?esc(f):'No Folder'}</option>`).join('');
+  $('folderLabel').textContent=n.folder||'No Folder';$('folderBtn').disabled=n.trashed;
+  if(!$('fmenu').hidden)buildFolderMenu();
   $('ttl').value=n.title;
   const safe=sanitize(n.body);if($('body').innerHTML!==safe)$('body').innerHTML=safe;
   renderTags();
@@ -435,7 +452,7 @@ let toastT,undoFn;
 function toast(msg,undo){$('toastMsg').textContent=msg;undoFn=undo;$('toastUndo').hidden=!undo;$('toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('on'),5000)}
 function openSheet(){$('sheet').hidden=false;requestAnimationFrame(()=>requestAnimationFrame(()=>$('sheet').classList.add('open')))}
 function closeSheet(){$('sheet').classList.remove('open');setTimeout(()=>{$('sheet').hidden=true;$('sFolderForm').hidden=true},300)}
-function addFolder(v){v=v.trim();if(v&&!S.folders.includes(v)){S.folders.push(v);backend&&backend.meta().catch(err);S.view='f:'+v}render(false)}
+function addFolder(v,go=true){v=v.trim();if(v&&!S.folders.includes(v)){S.folders.push(v);backend&&backend.meta().catch(err);if(go)S.view='f:'+v}render(false)}
 function goBack(){flush(S.active);$('body').blur();$('app').dataset.view='list';render(false)}
 
 $('newBtn').onclick=newNote;$('newBtn2').onclick=newNote;$('fab').onclick=newNote;
@@ -456,7 +473,31 @@ $('body').onclick=e=>{
   const li=e.target.closest('ul.todo>li');
   if(li&&e.clientX-li.getBoundingClientRect().left<30){li.classList.toggle('done');$('body').dispatchEvent(new Event('input'))}
 };
-$('folderSel').onchange=e=>{S.notes[S.active].folder=e.target.value;touch()};
+function buildFolderMenu(){
+  const n=S.notes[S.active];if(!n)return;
+  $('fmenu').innerHTML=['',...S.folders].map(f=>`<button class="fopt${f?'':' nof'}" role="option" data-f="${esc(f)}" aria-selected="${f===n.folder}">${ico('folder')}<span>${f?esc(f):'No Folder'}</span>${f===n.folder?'<svg class="i ck"><use href="#i-check"/></svg>':''}</button>`).join('')
+    +'<div class="fsep"></div><button class="fopt fnew" data-new-folder>'+ico('plus')+'<span>New Folder…</span></button>';
+}
+function openFolderMenu(){buildFolderMenu();$('fmenu').hidden=false;$('folderBtn').setAttribute('aria-expanded','true');const s=$('fmenu').querySelector('[aria-selected=true]');s&&s.focus()}
+function closeFolderMenu(){if($('fmenu').hidden)return;$('fmenu').hidden=true;$('folderBtn').setAttribute('aria-expanded','false')}
+function setFolder(f){const n=S.notes[S.active];if(!n)return;if(n.folder!==f){n.folder=f;touch()}$('folderLabel').textContent=f||'No Folder';closeFolderMenu();$('folderBtn').focus()}
+$('folderBtn').onclick=()=>$('fmenu').hidden?openFolderMenu():closeFolderMenu();
+$('fmenu').addEventListener('click',e=>{
+  const o=e.target.closest('[data-f]');if(o){setFolder(o.dataset.f);return}
+  if(e.target.closest('[data-new-folder]')){
+    const b=e.target.closest('[data-new-folder]');
+    b.outerHTML='<form id="mFolderForm"><input class="finput" id="mFolderName" placeholder="Folder name" maxlength="30" aria-label="New folder name"></form>';
+    $('mFolderName').focus();
+    $('mFolderForm').onsubmit=ev=>{ev.preventDefault();const v=$('mFolderName').value.trim();if(!v)return;addFolder(v,false);setFolder(v)};
+  }
+});
+$('fmenu').addEventListener('keydown',e=>{
+  const opts=[...$('fmenu').querySelectorAll('.fopt')],i=opts.indexOf(document.activeElement);
+  if(e.key==='ArrowDown'&&i>-1){e.preventDefault();opts[(i+1)%opts.length].focus()}
+  if(e.key==='ArrowUp'&&i>-1){e.preventDefault();opts[(i-1+opts.length)%opts.length].focus()}
+});
+document.addEventListener('pointerdown',e=>{if(!$('fwrap').contains(e.target))closeFolderMenu()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('fmenu').hidden){closeFolderMenu();$('folderBtn').focus()}});
 $('fav').onclick=()=>{const n=S.notes[S.active];n.fav=!n.fav;n.updated=Date.now();queue(S.active);render()};
 $('trash').onclick=()=>{
   const id=S.active,n=S.notes[id];n.trashed=true;n.updated=Date.now();queue(id);S.active=null;
