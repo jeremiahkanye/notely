@@ -13,6 +13,13 @@ A simple, calm note-taking app in a single HTML file, built from a Figma mockup.
 - Responsive: three columns on desktop, a folder strip on tablets, one pane at a time on phones
 - Light and dark themes
 
+## Install on iPhone
+
+1. Open **https://jeremiahkanye.github.io/notely/** in Safari.
+2. Tap the **Share** button, then **Add to Home Screen**, then **Add**.
+
+Notely then opens full-screen from its own icon and works offline. Notes in the installed app are stored on that phone.
+
 ## Running it
 
 Open `index.html` in a browser. No build step and no dependencies.

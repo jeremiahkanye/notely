@@ -6,6 +6,13 @@
 <meta name="theme-color" content="#FFE9D2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#16141A" media="(prefers-color-scheme: dark)">
 <title>Notely</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Notely">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -549,7 +556,12 @@ setInterval(()=>{if(!document.hidden){setStat();if(!document.activeElement||!doc
 function useLocal(msg){local.load();backend=local;setSync(msg);render()}
 $('app').dataset.view='list';
 render();
-if(!window.claude||!window.claude.use){useLocal('Saved in this browser only')}
+if(!window.claude||!window.claude.use){
+  useLocal('Saved on this device');
+  // installed / hosted copy: work offline and ask the browser to keep notes stored
+  try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
+}
 else (async()=>{
   try{
     const [db,user]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);
